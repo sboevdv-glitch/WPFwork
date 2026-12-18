@@ -34,14 +34,6 @@ public partial class KategoriiViewModel : BazovayaViewModel
     [ObservableProperty]
     private string _formName = string.Empty;
 
-    [ObservableProperty]
-    private string _errorMessage = string.Empty;
-
-    [ObservableProperty]
-    private bool _isBusy;
-
-    public bool HasError => !string.IsNullOrWhiteSpace(ErrorMessage);
-
     public bool HasCategories => Categories.Count > 0;
 
     public bool HasNoCategories => Categories.Count == 0;
@@ -184,11 +176,7 @@ public partial class KategoriiViewModel : BazovayaViewModel
             var selectedId = SelectedCategory?.Id;
             var items = await _categoryService.GetAllAsync();
 
-            Categories.Clear();
-            foreach (var item in items)
-            {
-                Categories.Add(item);
-            }
+            Categories.ReplaceWith(items);
 
             SelectedCategory = Categories.FirstOrDefault(c => c.Id == selectedId);
             OnPropertyChanged(nameof(HasCategories));
@@ -210,15 +198,5 @@ public partial class KategoriiViewModel : BazovayaViewModel
     partial void OnSelectedCategoryChanged(VariantKategorii? value)
     {
         EditCategoryCommand.NotifyCanExecuteChanged();
-    }
-
-    partial void OnErrorMessageChanged(string value)
-    {
-        OnPropertyChanged(nameof(HasError));
-    }
-
-    private static string FormatErrors(IEnumerable<string> errors)
-    {
-        return string.Join(Environment.NewLine, errors.Select(e => "• " + e));
     }
 }

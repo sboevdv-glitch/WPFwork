@@ -82,14 +82,6 @@ public partial class KatalogViewModel : BazovayaViewModel
     [ObservableProperty]
     private string _formDescription = string.Empty;
 
-    [ObservableProperty]
-    private string _errorMessage = string.Empty;
-
-    [ObservableProperty]
-    private bool _isBusy;
-
-    public bool HasError => !string.IsNullOrWhiteSpace(ErrorMessage);
-
     public bool HasGames => Games.Count > 0;
 
     public bool HasNoGames => Games.Count == 0;
@@ -186,20 +178,9 @@ public partial class KatalogViewModel : BazovayaViewModel
             errors.Add("Выберите категорию игры.");
         }
 
-        if (!int.TryParse(FormMinPlayers.Trim(), out var minPlayers))
-        {
-            errors.Add("Минимальное число игроков должно быть целым числом.");
-        }
-
-        if (!int.TryParse(FormMaxPlayers.Trim(), out var maxPlayers))
-        {
-            errors.Add("Максимальное число игроков должно быть целым числом.");
-        }
-
-        if (!int.TryParse(FormDuration.Trim(), out var duration))
-        {
-            errors.Add("Ожидаемая длительность должна быть целым числом минут.");
-        }
+        ReadInt(FormMinPlayers, "Минимальное число игроков должно быть целым числом.", errors, out var minPlayers);
+        ReadInt(FormMaxPlayers, "Максимальное число игроков должно быть целым числом.", errors, out var maxPlayers);
+        ReadInt(FormDuration, "Ожидаемая длительность должна быть целым числом минут.", errors, out var duration);
 
         if (errors.Count > 0)
         {
@@ -315,24 +296,14 @@ public partial class KatalogViewModel : BazovayaViewModel
     {
         var categories = await _categoryService.GetAllAsync();
 
-        var selectedFilterId = SelectedCategoryFilter?.Id ?? 0;
-        CategoryFilters.Clear();
         // Строка с Id = 0 означает «Все категории».
-        CategoryFilters.Add(new VariantKategorii(0, "Все категории", 0));
-        foreach (var category in categories)
-        {
-            CategoryFilters.Add(category);
-        }
-
+        var selectedFilterId = SelectedCategoryFilter?.Id ?? 0;
+        CategoryFilters.ReplaceWith(categories.Prepend(new VariantKategorii(0, "Все категории", 0)));
         SelectedCategoryFilter = CategoryFilters.FirstOrDefault(c => c.Id == selectedFilterId)
                                  ?? CategoryFilters[0];
 
         var selectedEditorId = FormCategoryId;
-        EditorCategories.Clear();
-        foreach (var category in categories)
-        {
-            EditorCategories.Add(category);
-        }
+        EditorCategories.ReplaceWith(categories);
 
         // Если выбранную категорию удалили, форма переходит на первую доступную.
         if (selectedEditorId is int editorId && EditorCategories.All(c => c.Id != editorId))
@@ -353,11 +324,7 @@ public partial class KatalogViewModel : BazovayaViewModel
             var categoryId = SelectedCategoryFilter is { Id: > 0 } filter ? filter.Id : (int?)null;
             var items = await _gameService.GetCatalogAsync(ShowArchived, SearchText, categoryId);
 
-            Games.Clear();
-            foreach (var item in items)
-            {
-                Games.Add(item);
-            }
+            Games.ReplaceWith(items);
 
             SelectedGame = Games.FirstOrDefault(g => g.Id == selectedId);
 
@@ -382,14 +349,12 @@ public partial class KatalogViewModel : BazovayaViewModel
         EditGameCommand.NotifyCanExecuteChanged();
     }
 
-    partial void OnErrorMessageChanged(string value)
+    // Читает число из формы; при ошибке добавляет сообщение и возвращает 0.
+    private static void ReadInt(string text, string message, List<string> errors, out int value)
     {
-        OnPropertyChanged(nameof(HasError));
-    }
-
-    // Каждая ошибка выводится с новой строки и маркером списка.
-    private static string FormatErrors(IEnumerable<string> errors)
-    {
-        return string.Join(Environment.NewLine, errors.Select(e => "• " + e));
+        if (!int.TryParse(text.Trim(), out value))
+        {
+            errors.Add(message);
+        }
     }
 }

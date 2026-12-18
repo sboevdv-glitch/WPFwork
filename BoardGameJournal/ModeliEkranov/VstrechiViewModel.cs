@@ -52,14 +52,6 @@ public partial class VstrechiViewModel : BazovayaViewModel
     [ObservableProperty]
     private ElementSpiskaVstrech? _selectedSession;
 
-    [ObservableProperty]
-    private string _errorMessage = string.Empty;
-
-    [ObservableProperty]
-    private bool _isBusy;
-
-    public bool HasError => !string.IsNullOrWhiteSpace(ErrorMessage);
-
     public bool HasSessions => Sessions.Count > 0;
 
     public bool HasNoSessions => Sessions.Count == 0;
@@ -157,19 +149,8 @@ public partial class VstrechiViewModel : BazovayaViewModel
         var games = await _gameService.GetOptionsAsync(includeArchived: true);
         var players = await _playerService.GetOptionsAsync(includeArchived: true);
 
-        GameFilters.Clear();
-        GameFilters.Add(new VariantIgry(0, "Все игры", 0, 0, false));
-        foreach (var game in games)
-        {
-            GameFilters.Add(game);
-        }
-
-        PlayerFilters.Clear();
-        PlayerFilters.Add(new VariantIgroka(0, "Все игроки", string.Empty, false));
-        foreach (var player in players)
-        {
-            PlayerFilters.Add(player);
-        }
+        GameFilters.ReplaceWith(games.Prepend(new VariantIgry(0, "Все игры", 0, 0, false)));
+        PlayerFilters.ReplaceWith(players.Prepend(new VariantIgroka(0, "Все игроки", string.Empty, false)));
 
         SelectedGameFilter = GameFilters.FirstOrDefault(g => g.Id == selectedGameId) ?? GameFilters[0];
         SelectedPlayerFilter = PlayerFilters.FirstOrDefault(p => p.Id == selectedPlayerId) ?? PlayerFilters[0];
@@ -192,11 +173,7 @@ public partial class VstrechiViewModel : BazovayaViewModel
 
             var items = await _sessionService.GetHistoryAsync(filter);
 
-            Sessions.Clear();
-            foreach (var item in items)
-            {
-                Sessions.Add(item);
-            }
+            Sessions.ReplaceWith(items);
 
             SelectedSession = Sessions.FirstOrDefault(s => s.Id == selectedId);
 
@@ -211,10 +188,5 @@ public partial class VstrechiViewModel : BazovayaViewModel
         {
             IsBusy = false;
         }
-    }
-
-    partial void OnErrorMessageChanged(string value)
-    {
-        OnPropertyChanged(nameof(HasError));
     }
 }

@@ -43,14 +43,6 @@ public partial class IgrokiViewModel : BazovayaViewModel
     [ObservableProperty]
     private string _formNickname = string.Empty;
 
-    [ObservableProperty]
-    private string _errorMessage = string.Empty;
-
-    [ObservableProperty]
-    private bool _isBusy;
-
-    public bool HasError => !string.IsNullOrWhiteSpace(ErrorMessage);
-
     public bool HasPlayers => Players.Count > 0;
 
     public bool HasNoPlayers => Players.Count == 0;
@@ -183,11 +175,7 @@ public partial class IgrokiViewModel : BazovayaViewModel
             var selectedId = SelectedPlayer?.Id;
             var items = await _playerService.GetListAsync(ShowArchived, SearchText);
 
-            Players.Clear();
-            foreach (var item in items)
-            {
-                Players.Add(item);
-            }
+            Players.ReplaceWith(items);
 
             SelectedPlayer = Players.FirstOrDefault(p => p.Id == selectedId);
             OnPropertyChanged(nameof(HasPlayers));
@@ -209,15 +197,5 @@ public partial class IgrokiViewModel : BazovayaViewModel
     partial void OnSelectedPlayerChanged(ElementSpiskaIgrokov? value)
     {
         EditPlayerCommand.NotifyCanExecuteChanged();
-    }
-
-    partial void OnErrorMessageChanged(string value)
-    {
-        OnPropertyChanged(nameof(HasError));
-    }
-
-    private static string FormatErrors(IEnumerable<string> errors)
-    {
-        return string.Join(Environment.NewLine, errors.Select(e => "• " + e));
     }
 }

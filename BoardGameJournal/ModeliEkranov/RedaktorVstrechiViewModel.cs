@@ -81,12 +81,6 @@ public partial class RedaktorVstrechiViewModel : BazovayaViewModel
     private StrokaUchastnikaViewModel? _selectedParticipant;
 
     [ObservableProperty]
-    private string _errorMessage = string.Empty;
-
-    [ObservableProperty]
-    private bool _isBusy;
-
-    [ObservableProperty]
     private string _heading = "Новая встреча";
 
     [ObservableProperty]
@@ -96,8 +90,6 @@ public partial class RedaktorVstrechiViewModel : BazovayaViewModel
     private string _participantsHint = string.Empty;
 
     public bool IsEditing => _sessionId.HasValue;
-
-    public bool HasError => !string.IsNullOrWhiteSpace(ErrorMessage);
 
     /// <summary>
     /// Заполняет форму. Для существующей встречи разрешает оставить её игру,
@@ -127,11 +119,7 @@ public partial class RedaktorVstrechiViewModel : BazovayaViewModel
                 _snapshotMax = data.MaxPlayersAtPlay;
 
                 // В списке оставляем все активные игры и текущую игру встречи.
-                Games.Clear();
-                foreach (var game in allGames.Where(g => !g.IsArchived || g.Id == data.GameId))
-                {
-                    Games.Add(game);
-                }
+                Games.ReplaceWith(allGames.Where(g => !g.IsArchived || g.Id == data.GameId));
 
                 SelectedGame = Games.FirstOrDefault(g => g.Id == data.GameId);
                 PlayedDate = data.PlayedAtLocal.Date;
@@ -139,27 +127,19 @@ public partial class RedaktorVstrechiViewModel : BazovayaViewModel
                 DurationText = data.DurationMinutes?.ToString() ?? string.Empty;
                 Notes = data.Notes ?? string.Empty;
 
-                Participants.Clear();
-                foreach (var participant in data.Participants)
-                {
-                    Participants.Add(new StrokaUchastnikaViewModel(
-                        participant.PlayerId,
-                        participant.DisplayName,
-                        participant.Nickname,
-                        participant.IsArchived,
-                        participant.Score,
-                        participant.IsWinner));
-                }
+                Participants.ReplaceWith(data.Participants.Select(p => new StrokaUchastnikaViewModel(
+                    p.PlayerId,
+                    p.DisplayName,
+                    p.Nickname,
+                    p.IsArchived,
+                    p.Score,
+                    p.IsWinner)));
             }
             else
             {
                 // Для новой встречи игра может быть выбрана заранее, например из карточки.
                 Heading = "Новая встреча";
-                Games.Clear();
-                foreach (var game in allGames.Where(g => !g.IsArchived))
-                {
-                    Games.Add(game);
-                }
+                Games.ReplaceWith(allGames.Where(g => !g.IsArchived));
 
                 SelectedGame = Games.FirstOrDefault(g => g.Id == _preselectedGameId)
                                ?? Games.FirstOrDefault();
@@ -258,43 +238,26 @@ public partial class RedaktorVstrechiViewModel : BazovayaViewModel
         }
 
         // Время вводится текстом, поэтому принимаем и текущую, и инвариантную культуру.
-        var timeParsed = TimeSpan.TryParse(TimeText.Trim(), CultureInfo.CurrentCulture, out var time)
-                         || TimeSpan.TryParse(TimeText.Trim(), CultureInfo.InvariantCulture, out time);
-
-        if (!timeParsed || time < TimeSpan.Zero || time >= TimeSpan.FromDays(1))
+        var timeValid = TryParseTime(TimeText, out var time)
+                        && time >= TimeSpan.Zero
+                        && time < TimeSpan.FromDays(1);
+        if (!timeValid)
         {
             errors.Add("Время должно быть в формате ЧЧ:ММ, например 18:30.");
         }
 
-        // Пустая длительность допустима, тогда в базу запишется null.
-        int? duration = null;
-        if (!string.IsNullOrWhiteSpace(DurationText))
+        if (!TryParseOptionalInt(DurationText, out var duration))
         {
-            if (!int.TryParse(DurationText.Trim(), NumberStyles.Integer, CultureInfo.CurrentCulture, out var parsedDuration))
-            {
-                errors.Add("Длительность должна быть целым числом минут.");
-            }
-            else
-            {
-                duration = parsedDuration;
-            }
+            errors.Add("Длительность должна быть целым числом минут.");
         }
 
         // Пустые очки означают «не записано» и передаются как null.
-        var participantInputs = new List<VvodUchastnika>();
+        var participantInputs = new List<VvodUchastnika>(Participants.Count);
         foreach (var participant in Participants)
         {
-            int? score = null;
-            if (!string.IsNullOrWhiteSpace(participant.ScoreText))
+            if (!TryParseOptionalInt(participant.ScoreText, out var score))
             {
-                if (!int.TryParse(participant.ScoreText.Trim(), NumberStyles.Integer, CultureInfo.CurrentCulture, out var parsedScore))
-                {
-                    errors.Add($"Очки игрока «{participant.DisplayName}» должны быть целым числом.");
-                }
-                else
-                {
-                    score = parsedScore;
-                }
+                errors.Add($"Очки игрока «{participant.DisplayName}» должны быть целым числом.");
             }
 
             participantInputs.Add(new VvodUchastnika(participant.PlayerId, score, participant.IsWinner));
@@ -354,14 +317,9 @@ public partial class RedaktorVstrechiViewModel : BazovayaViewModel
     private void RefreshAvailablePlayers()
     {
         var selectedIds = Participants.Select(p => p.PlayerId).ToHashSet();
-
-        AvailablePlayers.Clear();
-        foreach (var player in _allActivePlayers
-                     .Where(p => !selectedIds.Contains(p.Id))
-                     .OrderBy(p => p.DisplayName))
-        {
-            AvailablePlayers.Add(player);
-        }
+        AvailablePlayers.ReplaceWith(_allActivePlayers
+            .Where(p => !selectedIds.Contains(p.Id))
+            .OrderBy(p => p.DisplayName));
 
         SelectedAvailablePlayer = null;
         UpdateHints();
@@ -423,13 +381,29 @@ public partial class RedaktorVstrechiViewModel : BazovayaViewModel
         RemoveParticipantCommand.NotifyCanExecuteChanged();
     }
 
-    partial void OnErrorMessageChanged(string value)
+    // Время принимаем в текущей или инвариантной культуре: ввод зависит от настроек Windows.
+    private static bool TryParseTime(string text, out TimeSpan time)
     {
-        OnPropertyChanged(nameof(HasError));
+        var value = text.Trim();
+        return TimeSpan.TryParse(value, CultureInfo.CurrentCulture, out time)
+               || TimeSpan.TryParse(value, CultureInfo.InvariantCulture, out time);
     }
 
-    private static string FormatErrors(IEnumerable<string> errors)
+    // Пустая строка означает «не указано» и даёт null.
+    private static bool TryParseOptionalInt(string text, out int? value)
     {
-        return string.Join(Environment.NewLine, errors.Select(e => "• " + e));
+        value = null;
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return true;
+        }
+
+        if (!int.TryParse(text.Trim(), NumberStyles.Integer, CultureInfo.CurrentCulture, out var parsed))
+        {
+            return false;
+        }
+
+        value = parsed;
+        return true;
     }
 }

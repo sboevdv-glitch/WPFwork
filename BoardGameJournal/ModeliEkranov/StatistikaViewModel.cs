@@ -28,14 +28,6 @@ public partial class StatistikaViewModel : BazovayaViewModel
     [ObservableProperty]
     private int _totalSessions;
 
-    [ObservableProperty]
-    private string _errorMessage = string.Empty;
-
-    [ObservableProperty]
-    private bool _isBusy;
-
-    public bool HasError => !string.IsNullOrWhiteSpace(ErrorMessage);
-
     public bool HasGames => Games.Count > 0;
 
     public bool HasPlayers => Players.Count > 0;
@@ -55,17 +47,8 @@ public partial class StatistikaViewModel : BazovayaViewModel
 
             var snapshot = await _statisticsService.GetSnapshotAsync();
 
-            Games.Clear();
-            foreach (var item in snapshot.Games)
-            {
-                Games.Add(item);
-            }
-
-            Players.Clear();
-            foreach (var item in snapshot.Players)
-            {
-                Players.Add(item);
-            }
+            Games.ReplaceWith(snapshot.Games);
+            Players.ReplaceWith(snapshot.Players);
 
             TotalGames = snapshot.TotalGames;
             TotalPlayers = snapshot.TotalPlayers;
@@ -82,10 +65,5 @@ public partial class StatistikaViewModel : BazovayaViewModel
         {
             IsBusy = false;
         }
-    }
-
-    partial void OnErrorMessageChanged(string value)
-    {
-        OnPropertyChanged(nameof(HasError));
     }
 }

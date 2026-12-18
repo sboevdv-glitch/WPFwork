@@ -42,14 +42,6 @@ public partial class KartochkaIgryViewModel : BazovayaViewModel
     [ObservableProperty]
     private ElementSpiskaIgry? _game;
 
-    [ObservableProperty]
-    private string _errorMessage = string.Empty;
-
-    [ObservableProperty]
-    private bool _isBusy;
-
-    public bool HasError => !string.IsNullOrWhiteSpace(ErrorMessage);
-
     public bool HasSessions => Sessions.Count > 0;
 
     public bool HasNoSessions => Sessions.Count == 0;
@@ -70,12 +62,7 @@ public partial class KartochkaIgryViewModel : BazovayaViewModel
                 return;
             }
 
-            Sessions.Clear();
-            var items = await _sessionService.GetForGameAsync(_gameId);
-            foreach (var item in items)
-            {
-                Sessions.Add(item);
-            }
+            Sessions.ReplaceWith(await _sessionService.GetForGameAsync(_gameId));
 
             OnPropertyChanged(nameof(HasSessions));
             OnPropertyChanged(nameof(HasNoSessions));
@@ -136,10 +123,5 @@ public partial class KartochkaIgryViewModel : BazovayaViewModel
         {
             ErrorMessage = ex.Message;
         }
-    }
-
-    partial void OnErrorMessageChanged(string value)
-    {
-        OnPropertyChanged(nameof(HasError));
     }
 }

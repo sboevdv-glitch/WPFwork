@@ -129,28 +129,26 @@ public class VstrechiService
     {
         await using var db = await _factory.CreateDbContextAsync(cancellationToken);
 
-        var isNew = request.Id is null;
-        Vstrecha? session = null;
-        var originalGameId = 0;
+        Vstrecha? existing = null;
         // Эти игроки уже были в встрече, поэтому архивным участникам можно остаться.
         var existingPlayerIds = new HashSet<int>();
 
-        if (!isNew)
+        if (request.Id is int id)
         {
-            session = await db.GameSessions
+            existing = await db.GameSessions
                 .Include(s => s.Participants)
-                .FirstOrDefaultAsync(s => s.Id == request.Id, cancellationToken)
+                .FirstOrDefaultAsync(s => s.Id == id, cancellationToken)
                 ?? throw new OshibkaProverki("Запись встречи не найдена.");
 
-            originalGameId = session.GameId;
-            existingPlayerIds = session.Participants.Select(p => p.PlayerId).ToHashSet();
+            existingPlayerIds = existing.Participants.Select(p => p.PlayerId).ToHashSet();
         }
 
         var game = await db.Games.FirstOrDefaultAsync(g => g.Id == request.GameId, cancellationToken)
             ?? throw new OshibkaProverki("Выбранная игра не найдена.");
 
         // Старую встречу можно отредактировать, даже если её игру позже архивировали.
-        if (game.IsArchived && (isNew || originalGameId != game.Id))
+        var sameGame = existing is not null && existing.GameId == game.Id;
+        if (game.IsArchived && !sameGame)
         {
             throw new OshibkaProverki("Нельзя записать встречу для архивной игры.");
         }
@@ -174,18 +172,13 @@ public class VstrechiService
                 existingPlayerIds.Contains(p.PlayerId)))
             .ToList();
 
-        int minPlayers;
-        int maxPlayers;
-        if (!isNew && originalGameId == game.Id && session is not null)
+        // Для той же игры проверяем по снимку диапазона, для новой или смены игры - по правилам игры.
+        var minPlayers = game.MinPlayers;
+        var maxPlayers = game.MaxPlayers;
+        if (existing is not null && existing.GameId == game.Id)
         {
-            // Для той же игры проверяем по снимку диапазона, записанному при создании встречи.
-            minPlayers = session.MinPlayersAtPlay;
-            maxPlayers = session.MaxPlayersAtPlay;
-        }
-        else
-        {
-            minPlayers = game.MinPlayers;
-            maxPlayers = game.MaxPlayers;
+            minPlayers = existing.MinPlayersAtPlay;
+            maxPlayers = existing.MaxPlayersAtPlay;
         }
 
         var playedAtUtc = ToUtc(request.PlayedAtLocal);
@@ -202,41 +195,48 @@ public class VstrechiService
             throw new OshibkaProverki(errors);
         }
 
+        var isNew = existing is null;
+        var session = existing ?? new Vstrecha();
         if (isNew)
         {
-            session = new Vstrecha { GameId = game.Id };
             db.GameSessions.Add(session);
         }
-        else
-        {
-            session!.GameId = game.Id;
-        }
 
-        session!.PlayedAtUtc = playedAtUtc;
+        session.GameId = game.Id;
+        session.PlayedAtUtc = playedAtUtc;
         session.DurationMinutes = request.DurationMinutes;
         session.Notes = string.IsNullOrWhiteSpace(request.Notes) ? null : request.Notes.Trim();
 
         // При смене игры встреча получает новый снимок диапазона,
         // а при правке той же игры диапазон остаётся прежним.
-        if (isNew || originalGameId != game.Id)
+        if (!sameGame)
         {
             session.MinPlayersAtPlay = game.MinPlayers;
             session.MaxPlayersAtPlay = game.MaxPlayers;
         }
 
-        // Состав обновляется на месте: существующие строки не удаляются и не создаются заново,
-        // поэтому составной ключ SessionId + PlayerId не конфликтует.
-        var currentParticipants = session.Participants.ToDictionary(p => p.PlayerId);
-        var selectedIds = request.Participants.Select(p => p.PlayerId).ToHashSet();
+        SyncParticipants(session, request.Participants);
+
+        // Один SaveChanges - одна транзакция: встреча и весь состав сохраняются вместе.
+        await db.SaveChangesAsync(cancellationToken);
+        return session.Id;
+    }
+
+    // Состав обновляется на месте: существующие строки не удаляются и не создаются заново,
+    // поэтому составной ключ SessionId + PlayerId не конфликтует.
+    private static void SyncParticipants(Vstrecha session, IReadOnlyList<VvodUchastnika> inputs)
+    {
+        var current = session.Participants.ToDictionary(p => p.PlayerId);
+        var selectedIds = inputs.Select(p => p.PlayerId).ToHashSet();
 
         foreach (var stale in session.Participants.Where(p => !selectedIds.Contains(p.PlayerId)).ToList())
         {
             session.Participants.Remove(stale);
         }
 
-        foreach (var input in request.Participants)
+        foreach (var input in inputs)
         {
-            if (currentParticipants.TryGetValue(input.PlayerId, out var existing))
+            if (current.TryGetValue(input.PlayerId, out var existing))
             {
                 existing.Score = input.Score;
                 existing.IsWinner = input.IsWinner;
@@ -251,10 +251,6 @@ public class VstrechiService
                 });
             }
         }
-
-        // Один SaveChanges - одна транзакция: встреча и весь состав сохраняются вместе.
-        await db.SaveChangesAsync(cancellationToken);
-        return session.Id;
     }
 
     /// <summary>Удаляет встречу; участники удаляются каскадно настройкой модели.</summary>
@@ -285,27 +281,23 @@ public class VstrechiService
             session.Notes);
     }
 
-    // Список участников для строки истории: имена по алфавиту через запятую.
+    // Участники строкой истории: имена по алфавиту через запятую.
     private static string ParticipantsText(IEnumerable<UchastnikVstrechi> participants)
     {
-        var names = participants
-            .Select(p => p.Player.DisplayName)
-            .OrderBy(n => n, StringComparer.OrdinalIgnoreCase)
-            .ToList();
-
-        return names.Count == 0 ? "-" : string.Join(", ", names);
+        return JoinNames(participants.Select(p => p.Player.DisplayName));
     }
 
-    // Если победителей нет или их несколько, строка всё равно остаётся читаемой.
+    // Победители в том же формате; их может не быть или быть несколько.
     private static string WinnersText(IEnumerable<UchastnikVstrechi> participants)
     {
-        var winners = participants
-            .Where(p => p.IsWinner)
-            .Select(p => p.Player.DisplayName)
-            .OrderBy(n => n, StringComparer.OrdinalIgnoreCase)
-            .ToList();
+        return JoinNames(participants.Where(p => p.IsWinner).Select(p => p.Player.DisplayName));
+    }
 
-        return winners.Count == 0 ? "-" : string.Join(", ", winners);
+    // Пустой список показываем прочерком, имена сортируем без учёта регистра.
+    private static string JoinNames(IEnumerable<string> names)
+    {
+        var ordered = names.OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToList();
+        return ordered.Count == 0 ? "-" : string.Join(", ", ordered);
     }
 
     // SQLite не хранит DateTimeKind, поэтому отметку UTC восстанавливаем вручную.
@@ -316,13 +308,10 @@ public class VstrechiService
     }
 
     // Дата из формы приходит без Kind: считаем её местным временем пользователя.
-    private static DateTime ToUtc(DateTime local)
+    private static DateTime ToUtc(DateTime local) => local.Kind switch
     {
-        return local.Kind switch
-        {
-            DateTimeKind.Utc => local,
-            DateTimeKind.Local => local.ToUniversalTime(),
-            _ => DateTime.SpecifyKind(local, DateTimeKind.Local).ToUniversalTime()
-        };
-    }
+        DateTimeKind.Utc => local,
+        DateTimeKind.Local => local.ToUniversalTime(),
+        _ => DateTime.SpecifyKind(local, DateTimeKind.Local).ToUniversalTime()
+    };
 }
