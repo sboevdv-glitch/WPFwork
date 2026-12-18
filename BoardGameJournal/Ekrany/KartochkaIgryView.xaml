@@ -8,6 +8,7 @@
 
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel>
+            <!-- Шапка карточки: название, категория, диапазон игроков и действия -->
             <Button Content="← Назад в каталог"
                     Style="{StaticResource GhostButton}"
                     Command="{Binding BackCommand}"
@@ -85,6 +86,7 @@
                 <TextBlock Text="{Binding ErrorMessage}" Style="{StaticResource ErrorText}" />
             </Border>
 
+            <!-- Плашка архива: новая партия недоступна, история остаётся -->
             <Border Background="#FFFBEB"
                     BorderBrush="#FDE68A"
                     BorderThickness="1"
@@ -98,6 +100,7 @@
                            TextWrapping="Wrap" />
             </Border>
 
+            <!-- Короткие сведения об игре -->
             <Grid Margin="0,16,0,0">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
@@ -144,6 +147,7 @@
                 </StackPanel>
             </Border>
 
+            <!-- История встреч этой игры, двойной клик открывает запись -->
             <Border Style="{StaticResource Card}" Padding="0" Margin="0,16,0,0">
                 <Grid>
                     <Grid.RowDefinitions>

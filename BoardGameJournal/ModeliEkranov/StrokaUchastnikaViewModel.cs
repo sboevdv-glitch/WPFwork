@@ -27,12 +27,15 @@ public partial class StrokaUchastnikaViewModel : ObservableObject
 
     public string Nickname { get; }
 
+    // Архивный игрок может остаться в старой встрече, поэтому строку не скрываем.
     public bool IsArchived { get; }
 
     public string Caption => IsArchived
         ? $"{DisplayName} · {Nickname} (архив)"
         : $"{DisplayName} · {Nickname}";
 
+    // Очки хранятся строкой, чтобы пустое поле означало «не указано»,
+    // а ошибку ввода можно было показать до сохранения.
     [ObservableProperty]
     private string _scoreText = string.Empty;
 

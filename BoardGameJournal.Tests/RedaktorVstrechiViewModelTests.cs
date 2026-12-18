@@ -3,6 +3,7 @@ using BoardGameJournal.ModeliEkranov;
 
 namespace BoardGameJournal.Tests;
 
+/// <summary>Тесты ViewModel редактора встречи на реальной временной базе и фейковых диалогах.</summary>
 public class RedaktorVstrechiViewModelTests : IDisposable
 {
     private readonly TestovayaBaza _database;
@@ -64,9 +65,11 @@ public class RedaktorVstrechiViewModelTests : IDisposable
     {
         var seed = await SeedAsync();
         var saved = false;
+        // Колбэк сохранения проверяет, что ViewModel просит главный экран перейти к истории.
         var viewModel = CreateViewModel(onSaved: () => { saved = true; return Task.CompletedTask; });
         await viewModel.InitializeAsync();
 
+        // Добираем состав до минимального числа игроков по правилам выбранной игры.
         while (viewModel.Participants.Count < viewModel.SelectedGame!.MinPlayers)
         {
             viewModel.SelectedAvailablePlayer = viewModel.AvailablePlayers.First();
@@ -106,6 +109,7 @@ public class RedaktorVstrechiViewModelTests : IDisposable
         Assert.True(viewModel.HasError);
         Assert.Contains("не меньше", viewModel.ErrorMessage);
 
+        // Неудачное сохранение не должно оставлять частично записанную встречу.
         var history = await _sessions.GetHistoryAsync(new FiltrVstrech());
         Assert.Empty(history);
     }
@@ -123,6 +127,7 @@ public class RedaktorVstrechiViewModelTests : IDisposable
             viewModel.AddParticipantCommand.Execute(null);
         }
 
+        // 25:99 не помещается в сутки, поэтому парсинг времени должен вернуть ошибку.
         viewModel.TimeText = "25:99";
 
         await viewModel.SaveCommand.ExecuteAsync(null);
@@ -131,6 +136,7 @@ public class RedaktorVstrechiViewModelTests : IDisposable
         Assert.Contains("ЧЧ:ММ", viewModel.ErrorMessage);
     }
 
+    // Фабрика ViewModel с подменёнными колбэками навигации и диалогами.
     private RedaktorVstrechiViewModel CreateViewModel(
         int? sessionId = null,
         int? preselectedGameId = null,
@@ -148,6 +154,7 @@ public class RedaktorVstrechiViewModelTests : IDisposable
             onCancel ?? (() => Task.CompletedTask));
     }
 
+    // Минимальный набор справочников: одна категория, одна игра и три активных игрока.
     private async Task<NachalnyeDannye> SeedAsync()
     {
         var categoryId = await _categories.CreateAsync("Стратегии");
@@ -169,6 +176,7 @@ public class RedaktorVstrechiViewModelTests : IDisposable
 
     private sealed record NachalnyeDannye(int CategoryId, int GameId, int AnnaId, int BorisId, int ViktorId);
 
+    // Диалоги-заглушки: запоминают сообщения, а подтверждение задаётся полем ConfirmResult.
     private sealed class FeikovyiDialogiService : IDialogiService
     {
         public bool ConfirmResult { get; set; } = true;

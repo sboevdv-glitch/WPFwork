@@ -4,6 +4,10 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace BoardGameJournal.ModeliEkranov;
 
+/// <summary>
+/// Главная ViewModel: создаёт экраны разделов по запросу и хранит текущий экран.
+/// Экраны не знают друг о друге, переходы передаются им колбэками.
+/// </summary>
 public partial class GlavnayaViewModel : BazovayaViewModel
 {
     private readonly IgryService _gameService;
@@ -29,12 +33,15 @@ public partial class GlavnayaViewModel : BazovayaViewModel
         _dialogService = dialogService;
     }
 
-    [ObservableProperty]
-    private BazovayaViewModel? _currentViewModel;
-
+    // Значение совпадает с пунктом бокового меню; карточка игры и редактор
+    // встречи подсвечивают тот же раздел, из которого открыты.
     [ObservableProperty]
     private string _currentSection = "Каталог";
 
+    [ObservableProperty]
+    private BazovayaViewModel? _currentViewModel;
+
+    // Свойства для подсветки кнопок меню в XAML.
     public bool IsCatalogActive => CurrentSection is "Каталог" or "Карточка игры";
 
     public bool IsSessionsActive => CurrentSection is "История встреч" or "Редактор встречи";
@@ -62,6 +69,7 @@ public partial class GlavnayaViewModel : BazovayaViewModel
     [RelayCommand]
     private Task ShowStatisticsAsync() => OpenStatisticsAsync();
 
+    /// <summary>Открывает каталог; с параметром сразу запускает редактирование игры.</summary>
     private async Task OpenCatalogAsync(int? editGameId = null)
     {
         CurrentSection = "Каталог";
@@ -77,6 +85,8 @@ public partial class GlavnayaViewModel : BazovayaViewModel
         await viewModel.InitializeAsync();
     }
 
+    // Карточка игры умеет вернуться в каталог, открыть редактирование
+    // и перейти к созданию встречи или к существующей записи.
     private async Task OpenGameCardAsync(int gameId)
     {
         CurrentSection = "Карточка игры";
@@ -109,6 +119,7 @@ public partial class GlavnayaViewModel : BazovayaViewModel
         await viewModel.InitializeAsync();
     }
 
+    // После сохранения или отмены редактор возвращает пользователя в историю.
     private async Task OpenSessionEditorAsync(int? sessionId, int? gameId)
     {
         CurrentSection = "История встреч";
@@ -157,6 +168,8 @@ public partial class GlavnayaViewModel : BazovayaViewModel
         await viewModel.InitializeAsync();
     }
 
+    // CurrentSection меняется через генератор свойств CommunityToolkit,
+    // поэтому производные флаги подсветки обновляем в partial-методе.
     partial void OnCurrentSectionChanged(string value)
     {
         OnPropertyChanged(nameof(IsCatalogActive));

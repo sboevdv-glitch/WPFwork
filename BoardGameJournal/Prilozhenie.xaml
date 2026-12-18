@@ -11,6 +11,7 @@
 
             <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
 
+            <!-- Каждой ViewModel соответствует свой экран: ContentControl сам выбирает шаблон. -->
             <DataTemplate DataType="{x:Type vm:KatalogViewModel}">
                 <views:KatalogView />
             </DataTemplate>

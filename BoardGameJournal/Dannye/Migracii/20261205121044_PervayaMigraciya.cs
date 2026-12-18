@@ -5,10 +5,13 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 namespace BoardGameJournal.Dannye.Migracii
 {
-    /// <inheritdoc />
+    /// <summary>
+    /// Первая миграция: создаёт все таблицы, индексы и ограничения.
+    /// ID миграции в атрибуте оставлен прежним, чтобы старые базы считались актуальными.
+    /// </summary>
     public partial class PervayaMigraciya : Migration
     {
-        /// <inheritdoc />
+        /// <summary>Создание схемы с нуля.</summary>
         protected override void Up(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.CreateTable(
@@ -158,6 +161,7 @@ namespace BoardGameJournal.Dannye.Migracii
         }
 
         /// <inheritdoc />
+        /// <summary>Удаление таблиц в обратном порядке, чтобы не нарушить внешние ключи.</summary>
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.DropTable(

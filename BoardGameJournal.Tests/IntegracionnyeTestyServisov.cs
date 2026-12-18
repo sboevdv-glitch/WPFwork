@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace BoardGameJournal.Tests;
 
+/// <summary>Интеграционные тесты сервисов на временной базе SQLite.</summary>
 public class IntegracionnyeTestyServisov : IDisposable
 {
     private readonly TestovayaBaza _database;
@@ -25,6 +26,7 @@ public class IntegracionnyeTestyServisov : IDisposable
 
     public void Dispose() => _database.Dispose();
 
+    // Основной сценарий: сохранить встречу с тремя участниками и прочитать её обратно.
     [Fact]
     public async Task FullScenario_PersistsSessionAndReadsItBack()
     {
@@ -49,6 +51,7 @@ public class IntegracionnyeTestyServisov : IDisposable
             .Include(s => s.Participants)
             .SingleAsync(s => s.Id == sessionId);
 
+        // Проверяем, что в базу попал снимок диапазона и UTC-время, а не только DTO для экрана.
         Assert.Equal(3, session.Participants.Count);
         Assert.Equal(2, session.MinPlayersAtPlay);
         Assert.Equal(4, session.MaxPlayersAtPlay);
@@ -62,6 +65,7 @@ public class IntegracionnyeTestyServisov : IDisposable
         Assert.Equal(3, item.ParticipantCount);
     }
 
+    // Псевдоним сравнивается после очистки: пробелы и регистр не спасают от дубля.
     [Fact]
     public async Task PlayerService_RejectsDuplicateNormalizedNickname()
     {
@@ -140,6 +144,8 @@ public class IntegracionnyeTestyServisov : IDisposable
         Assert.Contains("будущее", futureException.Message);
     }
 
+    // При обновлении существующей встречи старые строки состава должны корректно
+    // заменяться, не вызывая конфликт составного ключа SessionId + PlayerId.
     [Fact]
     public async Task UpdateSession_ReplacesParticipantsWithoutKeyConflict()
     {
@@ -171,6 +177,7 @@ public class IntegracionnyeTestyServisov : IDisposable
 
         var data = await _sessions.GetEditDataAsync(sessionId);
         Assert.NotNull(data);
+        // Анну убрали, а Борису обновили очки и сняли отметку победителя.
         Assert.Equal(55, data!.DurationMinutes);
         Assert.Equal(2, data.Participants.Count);
         Assert.DoesNotContain(data.Participants, p => p.PlayerId == seed.AnnaId);
@@ -195,6 +202,8 @@ public class IntegracionnyeTestyServisov : IDisposable
 
         await _players.SetArchivedAsync(seed.BorisId, true);
 
+        // Новую встречу с архивным игроком создать нельзя,
+        // даже если он уже участвовал в других партиях.
         var newSession = new ZaprosSohraneniyaVstrechi
         {
             GameId = seed.GameId,
@@ -288,6 +297,7 @@ public class IntegracionnyeTestyServisov : IDisposable
             }
         });
 
+        // Снимок 2-4 сохраняется в записи, даже если правила игры изменились на 2-2.
         await using (var db = _database.CreateContext())
         {
             var session = await db.GameSessions.SingleAsync(s => s.Id == sessionId);
@@ -295,6 +305,7 @@ public class IntegracionnyeTestyServisov : IDisposable
             Assert.Equal(4, session.MaxPlayersAtPlay);
         }
 
+        // А вот новая встреча по изменённым правилам уже не примет трёх игроков.
         var newSession = new ZaprosSohraneniyaVstrechi
         {
             GameId = seed.GameId,
@@ -310,6 +321,8 @@ public class IntegracionnyeTestyServisov : IDisposable
         await Assert.ThrowsAsync<OshibkaProverki>(() => _sessions.SaveAsync(newSession));
     }
 
+    // Число встреч считается по строкам GameSessions, а не по числу участников:
+    // две партии Каркассона с разным составом дают 2 встречи, а не 5 строк состава.
     [Fact]
     public async Task Statistics_CountSessionsNotParticipantRows()
     {
@@ -361,6 +374,7 @@ public class IntegracionnyeTestyServisov : IDisposable
         var snapshot = await _statistics.GetSnapshotAsync();
 
         Assert.Equal(2, snapshot.TotalGames);
+        // В справочнике четыре игрока, хотя Дмитрий пока не участвовал ни в одной встрече.
         Assert.Equal(4, snapshot.TotalPlayers);
         Assert.Equal(3, snapshot.TotalSessions);
 
@@ -425,11 +439,14 @@ public class IntegracionnyeTestyServisov : IDisposable
             ToDate: DateTime.Today.AddDays(-1)));
         Assert.Single(byPeriod);
 
+        // Один и тот же день в FromDate и ToDate должен включать встречи целиком,
+        // а не отсекать их по времени начала суток.
         var byDateBoundaries = await _sessions.GetHistoryAsync(new FiltrVstrech(
             FromDate: DateTime.Today.AddDays(-2),
             ToDate: DateTime.Today.AddDays(-2)));
         Assert.Single(byDateBoundaries);
 
+        // Несколько фильтров объединяются по логическому И.
         var combined = await _sessions.GetHistoryAsync(new FiltrVstrech(
             GameId: secondGameId,
             PlayerId: seed.ViktorId,
@@ -455,6 +472,7 @@ public class IntegracionnyeTestyServisov : IDisposable
 
         await _sessions.DeleteAsync(sessionId);
 
+        // Каскад должен удалить и встречу, и все строки её состава.
         await using var db = _database.CreateContext();
         Assert.Empty(await db.GameSessions.ToListAsync());
         Assert.Empty(await db.SessionParticipants.ToListAsync());
@@ -480,6 +498,7 @@ public class IntegracionnyeTestyServisov : IDisposable
 
         await using var db = _database.CreateContext();
 
+        // Вставляем строку в обход сервиса, чтобы проверить именно ограничение БД.
         const string sql = """
             INSERT INTO "SessionParticipants" ("SessionId", "PlayerId", "Score", "IsWinner")
             VALUES ({0}, {1}, NULL, 0)
@@ -502,6 +521,8 @@ public class IntegracionnyeTestyServisov : IDisposable
         Assert.Contains("Нельзя удалить", exception.Message);
     }
 
+    // Поиск по кириллице без учёта регистра работает в памяти,
+    // поэтому проверяем и название игры, и название категории.
     [Fact]
     public async Task GameSearch_IsCaseInsensitiveForCyrillic()
     {
@@ -517,6 +538,8 @@ public class IntegracionnyeTestyServisov : IDisposable
         Assert.Empty(missing);
     }
 
+    // Архивный игрок пропадает из активных выпадающих списков,
+    // но остаётся доступен в полном списке для фильтров истории.
     [Fact]
     public async Task ArchivedPlayer_DisappearsFromActiveOptions()
     {
@@ -530,6 +553,7 @@ public class IntegracionnyeTestyServisov : IDisposable
         Assert.Contains(all, p => p.Id == seed.BorisId && p.IsArchived);
     }
 
+    // Базовые данные для интеграционного теста: категория, игра и четыре игрока.
     private async Task<NachalnyeDannye> SeedAsync(int minPlayers = 2, int maxPlayers = 4)
     {
         var categoryId = await _categories.CreateAsync("Стратегии");

@@ -2,8 +2,10 @@ using BoardGameJournal.Servisy;
 
 namespace BoardGameJournal.Tests;
 
+/// <summary>Проверки нормализации псевдонимов для сравнения и хранения.</summary>
 public class NormalizatorNikneimovTests
 {
+    // Для сравнения важны регистр и пробелы, пустой ввод даёт пустую строку.
     [Theory]
     [InlineData("  Анна   Иванова  ", "анна иванова")]
     [InlineData("ANNA", "anna")]
@@ -15,6 +17,7 @@ public class NormalizatorNikneimovTests
         Assert.Equal(expected, NormalizatorNikneimov.Normalize(input));
     }
 
+    // Clean используется для сохранения: регистр и красота имени остаются.
     [Fact]
     public void Clean_KeepsCaseButRemovesExtraSpaces()
     {

@@ -5,10 +5,13 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace BoardGameJournal.ModeliEkranov;
 
+/// <summary>Справочник игроков: поиск, фильтр архива, редактор и архивирование.</summary>
 public partial class IgrokiViewModel : BazovayaViewModel
 {
     private readonly IgrokiService _playerService;
     private readonly IDialogiService _dialogService;
+
+    // null означает создание нового игрока, число - редактирование существующего.
     private int? _editingId;
 
     public IgrokiViewModel(IgrokiService playerService, IDialogiService dialogService)
@@ -147,6 +150,7 @@ public partial class IgrokiViewModel : BazovayaViewModel
 
         try
         {
+            // При архивировании предупреждаем, что история и статистика останутся.
             if (!item.IsArchived)
             {
                 var confirmed = _dialogService.Confirm(
@@ -168,6 +172,7 @@ public partial class IgrokiViewModel : BazovayaViewModel
         }
     }
 
+    // Перечитывает список по текущему поиску и фильтру архива.
     private async Task LoadPlayersAsync()
     {
         try

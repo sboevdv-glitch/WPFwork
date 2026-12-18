@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace BoardGameJournal.Servisy;
 
+/// <summary>Справочник категорий: чтение, создание, переименование и удаление.</summary>
 public class KategoriiService
 {
     private readonly IDbContextFactory<KontekstBazyDannyh> _factory;
@@ -12,6 +13,7 @@ public class KategoriiService
         _factory = factory;
     }
 
+    /// <summary>Возвращает категории по алфавиту вместе с числом игр в каждой.</summary>
     public async Task<List<VariantKategorii>> GetAllAsync(CancellationToken cancellationToken = default)
     {
         await using var db = await _factory.CreateDbContextAsync(cancellationToken);
@@ -23,11 +25,13 @@ public class KategoriiService
             .ToListAsync(cancellationToken);
     }
 
+    /// <summary>Создаёт категорию с уникальным названием.</summary>
     public async Task<int> CreateAsync(string name, CancellationToken cancellationToken = default)
     {
         var cleaned = ValidateName(name);
         await using var db = await _factory.CreateDbContextAsync(cancellationToken);
 
+        // Сравнение идёт через NOCASE collation, заданную в модели.
         if (await db.Categories.AnyAsync(c => c.Name == cleaned, cancellationToken))
         {
             throw new OshibkaProverki($"Категория «{cleaned}» уже существует.");
@@ -39,6 +43,7 @@ public class KategoriiService
         return category.Id;
     }
 
+    /// <summary>Переименовывает категорию, не разрешая занять чужое имя.</summary>
     public async Task RenameAsync(int id, string name, CancellationToken cancellationToken = default)
     {
         var cleaned = ValidateName(name);
@@ -56,9 +61,12 @@ public class KategoriiService
         await db.SaveChangesAsync(cancellationToken);
     }
 
+    /// <summary>Удаляет только пустую категорию, чтобы не оставить игры без справочника.</summary>
     public async Task DeleteAsync(int id, CancellationToken cancellationToken = default)
     {
         await using var db = await _factory.CreateDbContextAsync(cancellationToken);
+
+        // Загружаем игры, чтобы проверить связь до удаления.
 
         var category = await db.Categories
             .Include(c => c.Games)
@@ -74,6 +82,7 @@ public class KategoriiService
         await db.SaveChangesAsync(cancellationToken);
     }
 
+    /// <summary>Очищает название и проверяет длину; при ошибке бросает OshibkaProverki.</summary>
     public static string ValidateName(string? name)
     {
         var cleaned = NormalizatorNikneimov.Clean(name);

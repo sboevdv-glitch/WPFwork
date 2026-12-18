@@ -5,10 +5,13 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace BoardGameJournal.ModeliEkranov;
 
+/// <summary>Справочник категорий: список, создание, переименование и удаление.</summary>
 public partial class KategoriiViewModel : BazovayaViewModel
 {
     private readonly KategoriiService _categoryService;
     private readonly IDialogiService _dialogService;
+
+    // null означает создание новой категории, число - переименование существующей.
     private int? _editingId;
 
     public KategoriiViewModel(KategoriiService categoryService, IDialogiService dialogService)
@@ -104,6 +107,7 @@ public partial class KategoriiViewModel : BazovayaViewModel
                 savedId = await _categoryService.CreateAsync(FormName);
             }
 
+            // После сохранения перечитываем список и оставляем выделенной эту категорию.
             IsEditorOpen = false;
             await LoadAsync();
             SelectedCategory = Categories.FirstOrDefault(c => c.Id == savedId) ?? SelectedCategory;
@@ -138,6 +142,7 @@ public partial class KategoriiViewModel : BazovayaViewModel
             return;
         }
 
+        // Удаление подтверждается всегда, даже если категория пустая.
         var confirmed = _dialogService.Confirm(
             "Удаление категории",
             $"Удалить категорию «{category.Name}»?\nУдаление возможно только для категории без игр.");
@@ -168,6 +173,7 @@ public partial class KategoriiViewModel : BazovayaViewModel
         }
     }
 
+    // Перечитывает список, сохраняя выделение, если категория ещё существует.
     private async Task LoadAsync()
     {
         try

@@ -5,6 +5,10 @@ namespace BoardGameJournal.Servisy;
 /// <summary>Нормализация псевдонима игрока для проверки уникальности.</summary>
 public static partial class NormalizatorNikneimov
 {
+    /// <summary>
+    /// Приводит псевдоним к виду для сравнения: без крайних пробелов,
+    /// с одиночными пробелами внутри и в нижнем регистре.
+    /// </summary>
     public static string Normalize(string? nickname)
     {
         if (string.IsNullOrWhiteSpace(nickname))
@@ -17,6 +21,7 @@ public static partial class NormalizatorNikneimov
         return collapsed.ToLowerInvariant();
     }
 
+    /// <summary>Очищает текст для хранения: убирает лишние пробелы, регистр сохраняет.</summary>
     public static string Clean(string? nickname)
     {
         if (string.IsNullOrWhiteSpace(nickname))

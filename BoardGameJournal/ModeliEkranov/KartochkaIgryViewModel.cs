@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace BoardGameJournal.ModeliEkranov;
 
+/// <summary>Карточка игры: описание, история встреч и переходы к действиям.</summary>
 public partial class KartochkaIgryViewModel : BazovayaViewModel
 {
     private readonly IgryService _gameService;
@@ -53,6 +54,7 @@ public partial class KartochkaIgryViewModel : BazovayaViewModel
 
     public bool HasNoSessions => Sessions.Count == 0;
 
+    /// <summary>Загружает данные игры и список её встреч.</summary>
     public async Task InitializeAsync()
     {
         try
@@ -63,6 +65,7 @@ public partial class KartochkaIgryViewModel : BazovayaViewModel
             Game = await _gameService.GetDetailsAsync(_gameId);
             if (Game is null)
             {
+                // Экран мог остаться в истории навигации после удаления игры из базы.
                 ErrorMessage = "Игра не найдена.";
                 return;
             }
@@ -87,6 +90,7 @@ public partial class KartochkaIgryViewModel : BazovayaViewModel
         }
     }
 
+    // Кнопки карточки не переключают экран напрямую: переходы переданы из главной ViewModel.
     [RelayCommand]
     private Task BackAsync() => _onBack();
 
@@ -112,6 +116,7 @@ public partial class KartochkaIgryViewModel : BazovayaViewModel
 
         try
         {
+            // Подтверждаем только архивирование, возврат из архива не требует вопроса.
             if (!Game.IsArchived)
             {
                 var confirmed = _dialogService.Confirm(

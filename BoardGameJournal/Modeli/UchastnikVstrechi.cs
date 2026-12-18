@@ -14,5 +14,6 @@ public class UchastnikVstrechi
     /// <summary>Очки; null означает «результат не записан» и отличается от 0.</summary>
     public int? Score { get; set; }
 
+    /// <summary>Победителей может быть несколько, в том числе ни одного.</summary>
     public bool IsWinner { get; set; }
 }

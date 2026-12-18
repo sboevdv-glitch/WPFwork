@@ -7,6 +7,7 @@ namespace BoardGameJournal.Dannye;
 /// <summary>Однократное заполнение пустой учебной базы вымышленными примерами.</summary>
 public static class ZapolnenieBazy
 {
+    /// <summary>Создаёт демонстрационные данные, только если справочник категорий пуст.</summary>
     public static async Task SeedAsync(KontekstBazyDannyh db, CancellationToken cancellationToken = default)
     {
         if (await db.Categories.AnyAsync(cancellationToken))
@@ -14,11 +15,13 @@ public static class ZapolnenieBazy
             return;
         }
 
+        // Сначала категории, затем игры и игроки, потом встречи с участниками.
         var strategies = new Kategoriya { Name = "Стратегии" };
         var party = new Kategoriya { Name = "Вечеринки" };
         var cooperative = new Kategoriya { Name = "Кооперативные" };
         db.Categories.AddRange(strategies, party, cooperative);
 
+        // Демонстрационный каталог: игры разных жанров и диапазонов игроков.
         var carcassonne = new NastolnayaIgra
         {
             Category = strategies,
@@ -61,6 +64,7 @@ public static class ZapolnenieBazy
 
         db.Games.AddRange(carcassonne, dixit, pandemic, splendor);
 
+        // Игроки с разными псевдонимами, все активные.
         var anna = new Igrok
         {
             DisplayName = "Анна",
@@ -81,6 +85,8 @@ public static class ZapolnenieBazy
         };
         db.Players.AddRange(anna, boris, viktor);
 
+        // История встреч: одиночный победитель, несколько победителей и ничья без очков.
+        // Снимок диапазона игроков заполняем вручную, как это делает сервис встреч.
         var now = DateTime.UtcNow;
         var firstSession = new Vstrecha
         {
@@ -144,6 +150,7 @@ public static class ZapolnenieBazy
             }
         };
 
+        // Встречи и участники сохраняются одним SaveChanges.
         db.GameSessions.AddRange(firstSession, secondSession, thirdSession, fourthSession);
 
         await db.SaveChangesAsync(cancellationToken);

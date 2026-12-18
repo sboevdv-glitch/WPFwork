@@ -8,6 +8,7 @@ public class FabrikaKontekstaDlyaMigracii : IDesignTimeDbContextFactory<Kontekst
 {
     public KontekstBazyDannyh CreateDbContext(string[] args)
     {
+        // Файл нужен только инструменту dotnet ef; приложение использует путь в LocalApplicationData.
         var options = new DbContextOptionsBuilder<KontekstBazyDannyh>()
             .UseSqlite("Data Source=boardgames-design.db")
             .Options;

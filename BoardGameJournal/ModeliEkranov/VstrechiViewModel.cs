@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace BoardGameJournal.ModeliEkranov;
 
+/// <summary>Журнал встреч: фильтры по игре, игроку и периоду, переходы к записям.</summary>
 public partial class VstrechiViewModel : BazovayaViewModel
 {
     private readonly VstrechiService _sessionService;
@@ -79,6 +80,7 @@ public partial class VstrechiViewModel : BazovayaViewModel
     [RelayCommand]
     private async Task ApplyFiltersAsync()
     {
+        // Проверяем период до запроса, чтобы не показывать пустую историю без объяснения.
         if (DateFrom.HasValue && DateTo.HasValue && DateFrom.Value.Date > DateTo.Value.Date)
         {
             ErrorMessage = "Начало периода не может быть позже конца периода.";
@@ -91,6 +93,7 @@ public partial class VstrechiViewModel : BazovayaViewModel
     [RelayCommand]
     private async Task ClearFiltersAsync()
     {
+        // Первые элементы списков фильтров имеют Id = 0 и означают «все».
         SelectedGameFilter = GameFilters.FirstOrDefault();
         SelectedPlayerFilter = PlayerFilters.FirstOrDefault();
         DateFrom = null;
@@ -117,6 +120,7 @@ public partial class VstrechiViewModel : BazovayaViewModel
             return;
         }
 
+        // Удаление встречи необратимо, поэтому сначала спрашиваем подтверждение.
         var confirmed = _dialogService.Confirm(
             "Удаление встречи",
             $"Удалить встречу «{session.GameTitle}» от {session.PlayedAtText}?\nУчастники этой встречи также будут удалены, статистика пересчитается.");
@@ -143,6 +147,8 @@ public partial class VstrechiViewModel : BazovayaViewModel
         }
     }
 
+    // Фильтры содержат и архивные игры с игроками, ведь старые встречи нужно находить.
+    // После перезагрузки сохраняем выбранные значения по Id.
     private async Task LoadFilterOptionsAsync()
     {
         var selectedGameId = SelectedGameFilter?.Id ?? 0;
@@ -169,6 +175,7 @@ public partial class VstrechiViewModel : BazovayaViewModel
         SelectedPlayerFilter = PlayerFilters.FirstOrDefault(p => p.Id == selectedPlayerId) ?? PlayerFilters[0];
     }
 
+    // Отправляет в сервис только выбранные фильтры: нулевые Id превращаются в null.
     private async Task LoadSessionsAsync()
     {
         try

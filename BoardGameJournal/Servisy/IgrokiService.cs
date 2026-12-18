@@ -4,8 +4,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace BoardGameJournal.Servisy;
 
+/// <summary>Данные формы игрока для создания или изменения записи.</summary>
 public sealed record ZaprosSohraneniyaIgroka(int? Id, string DisplayName, string Nickname);
 
+/// <summary>Справочник игроков: список, поиск, сохранение и архивирование.</summary>
 public class IgrokiService
 {
     private readonly IDbContextFactory<KontekstBazyDannyh> _factory;
@@ -15,6 +17,7 @@ public class IgrokiService
         _factory = factory;
     }
 
+    /// <summary>Возвращает игроков по имени; архивные видны только по флагу.</summary>
     public async Task<List<ElementSpiskaIgrokov>> GetListAsync(
         bool includeArchived,
         string? search = null,
@@ -38,6 +41,8 @@ public class IgrokiService
                 p.Participations.Count))
             .ToListAsync(cancellationToken);
 
+        // Поиск по кириллице без учёта регистра делаем в памяти,
+        // как и в каталоге игр: SQLite LIKE не подходит для этой задачи.
         if (!string.IsNullOrWhiteSpace(search))
         {
             var term = search.Trim();
@@ -50,6 +55,7 @@ public class IgrokiService
         return rows;
     }
 
+    /// <summary>Варианты игроков для фильтров и состава встречи.</summary>
     public async Task<List<VariantIgroka>> GetOptionsAsync(bool includeArchived, CancellationToken cancellationToken = default)
     {
         await using var db = await _factory.CreateDbContextAsync(cancellationToken);
@@ -66,6 +72,10 @@ public class IgrokiService
             .ToListAsync(cancellationToken);
     }
 
+    /// <summary>
+    /// Проверяет имя и псевдоним, следит за уникальностью NormalizedNickname
+    /// и сохраняет игрока. Возвращает Id записи.
+    /// </summary>
     public async Task<int> SaveAsync(ZaprosSohraneniyaIgroka request, CancellationToken cancellationToken = default)
     {
         var displayName = NormalizatorNikneimov.Clean(request.DisplayName);
@@ -73,6 +83,7 @@ public class IgrokiService
         var normalized = NormalizatorNikneimov.Normalize(request.Nickname);
         var errors = new List<string>();
 
+        // Проверки не зависят от БД, поэтому собираем их до открытия контекста.
         if (string.IsNullOrWhiteSpace(displayName))
         {
             errors.Add("Отображаемое имя игрока не может быть пустым.");
@@ -98,6 +109,7 @@ public class IgrokiService
 
         await using var db = await _factory.CreateDbContextAsync(cancellationToken);
 
+        // Свой Id исключаем, иначе нельзя сохранить игрока без смены псевдонима.
         if (await db.Players.AnyAsync(p => p.NormalizedNickname == normalized && p.Id != request.Id, cancellationToken))
         {
             throw new OshibkaProverki($"Псевдоним «{nickname}» уже используется другим игроком.");
@@ -123,6 +135,7 @@ public class IgrokiService
         return player.Id;
     }
 
+    /// <summary>Архивный игрок остаётся в старой истории, но не предлагается для новых встреч.</summary>
     public async Task SetArchivedAsync(int id, bool archived, CancellationToken cancellationToken = default)
     {
         await using var db = await _factory.CreateDbContextAsync(cancellationToken);

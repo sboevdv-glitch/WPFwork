@@ -2,10 +2,13 @@ using BoardGameJournal.Servisy;
 
 namespace BoardGameJournal.Tests;
 
+/// <summary>Модульные тесты правил состава и полей встречи, без базы данных.</summary>
 public class PravilaVstrechiTests
 {
+    // Фиксированное «сейчас», чтобы проверка будущей даты не зависела от часов.
     private static readonly DateTime NowUtc = new(2026, 12, 5, 12, 0, 0, DateTimeKind.Utc);
 
+    // Активные и новые участники по умолчанию; архивные флаги меняются в отдельных тестах.
     private static List<UchastnikDlyaProverki> Participants(params int[] ids)
     {
         return ids.Select(id => new UchastnikDlyaProverki(id, false, false)).ToList();
@@ -114,6 +117,7 @@ public class PravilaVstrechiTests
         Assert.Contains(errors, e => e.Contains("участник", StringComparison.OrdinalIgnoreCase));
     }
 
+    // Границы диапазона включены: 2 и 4 участника при правилах 2-4 допустимы.
     [Theory]
     [InlineData(2)]
     [InlineData(4)]
@@ -151,6 +155,7 @@ public class PravilaVstrechiTests
         Assert.Contains(errors, e => e.Contains("Архивного", StringComparison.OrdinalIgnoreCase));
     }
 
+    // Архивный игрок, который уже был в этой встрече (IsExisting = true), не считается ошибкой.
     [Fact]
     public void Validate_AllowsExistingArchivedParticipant()
     {
@@ -171,6 +176,7 @@ public class PravilaVstrechiTests
         Assert.Empty(errors);
     }
 
+    // За один вызов проверка должна вернуть все найденные ошибки, а не только первую.
     [Fact]
     public void Validate_CollectsSeveralErrors()
     {

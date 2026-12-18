@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace BoardGameJournal.ModeliEkranov;
 
+/// <summary>Экран статистики: сводные числа и таблицы по играм и игрокам.</summary>
 public partial class StatistikaViewModel : BazovayaViewModel
 {
     private readonly StatistikaService _statisticsService;
@@ -44,6 +45,7 @@ public partial class StatistikaViewModel : BazovayaViewModel
     [RelayCommand]
     private Task RefreshAsync() => LoadAsync();
 
+    // Каждый раз запрашиваем свежий снимок: встречи могли изменить на других экранах.
     private async Task LoadAsync()
     {
         try

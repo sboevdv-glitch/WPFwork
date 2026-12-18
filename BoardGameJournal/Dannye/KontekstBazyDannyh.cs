@@ -3,6 +3,11 @@ using Microsoft.EntityFrameworkCore;
 
 namespace BoardGameJournal.Dannye;
 
+/// <summary>Контекст EF Core для локальной базы SQLite.</summary>
+/// <remarks>
+/// Имена DbSet-свойств и таблиц оставлены английскими, чтобы не менять схему
+/// и не ломать уже существующие базы пользователей.
+/// </remarks>
 public class KontekstBazyDannyh : DbContext
 {
     public KontekstBazyDannyh(DbContextOptions<KontekstBazyDannyh> options)
@@ -10,18 +15,24 @@ public class KontekstBazyDannyh : DbContext
     {
     }
 
+    // Справочник категорий: таблица Categories.
     public DbSet<Kategoriya> Categories => Set<Kategoriya>();
 
+    // Каталог игр: таблица Games.
     public DbSet<NastolnayaIgra> Games => Set<NastolnayaIgra>();
 
+    // Справочник игроков: таблица Players.
     public DbSet<Igrok> Players => Set<Igrok>();
 
+    // Журнал встреч: таблица GameSessions.
     public DbSet<Vstrecha> GameSessions => Set<Vstrecha>();
 
+    // Состав встреч: таблица SessionParticipants.
     public DbSet<UchastnikVstrechi> SessionParticipants => Set<UchastnikVstrechi>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        // Названия категорий сравниваются без учёта регистра (NOCASE в SQLite).
         modelBuilder.Entity<Kategoriya>(entity =>
         {
             entity.Property(x => x.Name)
@@ -32,6 +43,7 @@ public class KontekstBazyDannyh : DbContext
             entity.HasIndex(x => x.Name).IsUnique();
         });
 
+        // Категорию с играми удалить нельзя: внешний ключ ограничен Restrict.
         modelBuilder.Entity<NastolnayaIgra>(entity =>
         {
             entity.Property(x => x.Title).IsRequired().HasMaxLength(160);
@@ -44,6 +56,7 @@ public class KontekstBazyDannyh : DbContext
 
             entity.HasIndex(x => x.Title);
 
+            // Проверки диапазона игроков и длительности продублированы в БД.
             entity.ToTable(table =>
             {
                 table.HasCheckConstraint(
@@ -55,6 +68,7 @@ public class KontekstBazyDannyh : DbContext
             });
         });
 
+        // Уникальность псевдонима проверяется по нормализованной версии.
         modelBuilder.Entity<Igrok>(entity =>
         {
             entity.Property(x => x.DisplayName).IsRequired().HasMaxLength(120);
@@ -75,6 +89,7 @@ public class KontekstBazyDannyh : DbContext
 
             entity.HasIndex(x => x.PlayedAtUtc);
 
+            // Снимок диапазона игроков хранится вместе со встречей.
             entity.ToTable(table =>
             {
                 table.HasCheckConstraint(
@@ -86,6 +101,7 @@ public class KontekstBazyDannyh : DbContext
             });
         });
 
+        // Составной ключ не даёт добавить одного игрока во встречу дважды.
         modelBuilder.Entity<UchastnikVstrechi>(entity =>
         {
             entity.HasKey(x => new { x.SessionId, x.PlayerId });

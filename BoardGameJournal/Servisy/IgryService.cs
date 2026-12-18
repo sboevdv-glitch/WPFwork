@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace BoardGameJournal.Servisy;
 
+/// <summary>Данные формы игры для создания или изменения записи каталога.</summary>
 public sealed record ZaprosSohraneniyaIgry(
     int? Id,
     int CategoryId,
@@ -13,6 +14,7 @@ public sealed record ZaprosSohraneniyaIgry(
     int ExpectedDurationMinutes,
     string? Description);
 
+/// <summary>Каталог настольных игр: поиск, фильтры, сохранение и архивирование.</summary>
 public class IgryService
 {
     private readonly IDbContextFactory<KontekstBazyDannyh> _factory;
@@ -22,6 +24,10 @@ public class IgryService
         _factory = factory;
     }
 
+    /// <summary>
+    /// Возвращает список игр. Архивные показываются только по флагу,
+    /// поиск идёт по названию игры и категории.
+    /// </summary>
     public async Task<List<ElementSpiskaIgry>> GetCatalogAsync(
         bool includeArchived,
         string? search = null,
@@ -40,6 +46,7 @@ public class IgryService
             query = query.Where(g => !g.IsArchived);
         }
 
+        // Фильтр по категории применяется в SQL, а текстовый поиск ниже.
         if (categoryId is > 0)
         {
             query = query.Where(g => g.CategoryId == categoryId);
@@ -74,12 +81,14 @@ public class IgryService
         return rows;
     }
 
+    /// <summary>Находит игру в полном каталоге, включая архив, для карточки и редактирования.</summary>
     public async Task<ElementSpiskaIgry?> GetDetailsAsync(int id, CancellationToken cancellationToken = default)
     {
         var all = await GetCatalogAsync(includeArchived: true, cancellationToken: cancellationToken);
         return all.FirstOrDefault(g => g.Id == id);
     }
 
+    /// <summary>Варианты игр для выпадающих списков.</summary>
     public async Task<List<VariantIgry>> GetOptionsAsync(bool includeArchived, CancellationToken cancellationToken = default)
     {
         await using var db = await _factory.CreateDbContextAsync(cancellationToken);
@@ -96,11 +105,16 @@ public class IgryService
             .ToListAsync(cancellationToken);
     }
 
+    /// <summary>
+    /// Проверяет поля и сохраняет игру. Для новой записи возвращает её Id,
+    /// для существующей обновляет только поля карточки, не трогая встречи.
+    /// </summary>
     public async Task<int> SaveAsync(ZaprosSohraneniyaIgry request, CancellationToken cancellationToken = default)
     {
         var title = NormalizatorNikneimov.Clean(request.Title);
         var errors = new List<string>();
 
+        // Собираем все ошибки сразу, чтобы пользователь увидел их за один раз.
         if (string.IsNullOrWhiteSpace(title))
         {
             errors.Add("Название игры не может быть пустым.");
@@ -137,6 +151,8 @@ public class IgryService
 
         await using var db = await _factory.CreateDbContextAsync(cancellationToken);
 
+        // Категория должна существовать: внешний ключ это тоже проверит,
+        // но понятное сообщение лучше ошибки SQLite.
         if (!await db.Categories.AnyAsync(c => c.Id == request.CategoryId, cancellationToken))
         {
             throw new OshibkaProverki("Выбранная категория не найдена.");
@@ -165,6 +181,7 @@ public class IgryService
         return game.Id;
     }
 
+    /// <summary>Архивирование скрывает игру из нового выбора, но сохраняет историю.</summary>
     public async Task SetArchivedAsync(int id, bool archived, CancellationToken cancellationToken = default)
     {
         await using var db = await _factory.CreateDbContextAsync(cancellationToken);

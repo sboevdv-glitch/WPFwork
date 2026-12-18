@@ -7,6 +7,7 @@ public class NastolnayaIgra
 
     public int CategoryId { get; set; }
 
+    /// <summary>Категория игры; имя свойства оставлено прежним для совместимости модели.</summary>
     public Kategoriya Category { get; set; } = null!;
 
     public string Title { get; set; } = string.Empty;
@@ -21,7 +22,9 @@ public class NastolnayaIgra
 
     public string? Description { get; set; }
 
+    /// <summary>Архивная игра остаётся в истории, но не предлагается для новых встреч.</summary>
     public bool IsArchived { get; set; }
 
+    /// <summary>Сыгранные встречи этой игры.</summary>
     public List<Vstrecha> Sessions { get; set; } = new();
 }

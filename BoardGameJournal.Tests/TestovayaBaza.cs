@@ -5,10 +5,12 @@ using System.IO;
 
 namespace BoardGameJournal.Tests;
 
+/// <summary>Временная база SQLite для одного теста: создаётся в Temp и удаляется после теста.</summary>
 public sealed class TestovayaBaza : IDisposable
 {
     public TestovayaBaza()
     {
+        // У каждого теста своя база, поэтому тесты не зависят от порядка запуска.
         DatabasePath = Path.Combine(Path.GetTempPath(), $"boardgamejournal_{Guid.NewGuid():N}.db");
         Options = new DbContextOptionsBuilder<KontekstBazyDannyh>()
             .UseSqlite($"Data Source={DatabasePath}")
@@ -17,6 +19,7 @@ public sealed class TestovayaBaza : IDisposable
         Factory = new TestovayaFabrikaKonteksta(Options);
 
         using var context = Factory.CreateDbContext();
+        // Для тестов достаточно схемы по модели, миграции проверяются отдельно.
         context.Database.EnsureCreated();
     }
 
@@ -30,6 +33,7 @@ public sealed class TestovayaBaza : IDisposable
 
     public void Dispose()
     {
+        // Закрываем пул соединений SQLite, иначе файл может остаться заблокированным.
         SqliteConnection.ClearAllPools();
         if (File.Exists(DatabasePath))
         {
@@ -45,6 +49,7 @@ public sealed class TestovayaBaza : IDisposable
     }
 }
 
+/// <summary>Фабрика контекста поверх временного файла тестовой базы.</summary>
 public sealed class TestovayaFabrikaKonteksta : IDbContextFactory<KontekstBazyDannyh>
 {
     private readonly DbContextOptions<KontekstBazyDannyh> _options;

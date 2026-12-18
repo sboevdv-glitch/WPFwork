@@ -13,6 +13,7 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
+        <!-- Заголовок и кнопки справочника -->
         <Grid Grid.Row="0">
             <StackPanel>
                 <TextBlock Text="Игроки" Style="{StaticResource PageTitle}" />
@@ -30,6 +31,7 @@
             </StackPanel>
         </Grid>
 
+        <!-- Поиск по имени и псевдониму, флажок показа архива -->
         <Border Grid.Row="1" Style="{StaticResource Card}" Padding="14" Margin="0,20,0,16">
             <Grid>
                 <Grid.ColumnDefinitions>
@@ -69,6 +71,7 @@
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
 
+            <!-- Таблица игроков и боковая форма добавления или правки -->
             <Border Grid.Column="0" Style="{StaticResource Card}" Padding="0">
                 <Grid>
                     <Grid.RowDefinitions>
@@ -172,6 +175,7 @@
                 </Grid>
             </Border>
 
+            <!-- Форма появляется поверх правой колонки при добавлении или правке -->
             <Border Grid.Column="1"
                     Style="{StaticResource Card}"
                     Width="340"

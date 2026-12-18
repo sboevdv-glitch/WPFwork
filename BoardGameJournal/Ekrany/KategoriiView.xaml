@@ -12,6 +12,7 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
+        <!-- Заголовок и кнопки справочника -->
         <Grid Grid.Row="0" Margin="0,0,0,20">
             <StackPanel>
                 <TextBlock Text="Категории" Style="{StaticResource PageTitle}" />
@@ -35,6 +36,7 @@
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
 
+            <!-- Таблица категорий и форма переименования или создания -->
             <Border Grid.Column="0" Style="{StaticResource Card}" Padding="0">
                 <Grid>
                     <Grid.RowDefinitions>
@@ -106,6 +108,7 @@
                 </Grid>
             </Border>
 
+            <!-- Форма создания или переименования категории -->
             <Border Grid.Column="1"
                     Style="{StaticResource Card}"
                     Width="320"

@@ -6,6 +6,10 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace BoardGameJournal.ModeliEkranov;
 
+/// <summary>
+/// Редактор встречи: загрузка записи или новой формы, работа с составом
+/// и проверка введённых значений до сохранения.
+/// </summary>
 public partial class RedaktorVstrechiViewModel : BazovayaViewModel
 {
     private readonly VstrechiService _sessionService;
@@ -16,11 +20,16 @@ public partial class RedaktorVstrechiViewModel : BazovayaViewModel
     private readonly int? _preselectedGameId;
     private readonly Func<Task> _onSaved;
     private readonly Func<Task> _onCancel;
+    // В выпадающем списке только активные игроки: архивных нельзя добавлять в новые встречи.
     private readonly List<VariantIgroka> _allActivePlayers = new();
 
+    // Для редактирования запоминаем исходную игру и снимок диапазона из базы,
+    // чтобы при сохранении той же игры проверять состав по старым правилам.
     private int _loadedGameId;
     private int? _snapshotMin;
     private int? _snapshotMax;
+
+    // Диапазон, который действует в форме сейчас: либо снимок, либо правила выбранной игры.
     private int _effectiveMin;
     private int _effectiveMax;
 
@@ -90,6 +99,10 @@ public partial class RedaktorVstrechiViewModel : BazovayaViewModel
 
     public bool HasError => !string.IsNullOrWhiteSpace(ErrorMessage);
 
+    /// <summary>
+    /// Заполняет форму. Для существующей встречи разрешает оставить её игру,
+    /// даже если та в архиве, и восстанавливает состав.
+    /// </summary>
     public async Task InitializeAsync()
     {
         try
@@ -97,6 +110,8 @@ public partial class RedaktorVstrechiViewModel : BazovayaViewModel
             IsBusy = true;
             ErrorMessage = string.Empty;
 
+            // Игры берём все, чтобы можно было показать исходную архивную игру,
+            // а для нового выбора оставляем только активные.
             var allGames = await _gameService.GetOptionsAsync(includeArchived: true);
             _allActivePlayers.Clear();
             _allActivePlayers.AddRange(await _playerService.GetOptionsAsync(includeArchived: false));
@@ -111,6 +126,7 @@ public partial class RedaktorVstrechiViewModel : BazovayaViewModel
                 _snapshotMin = data.MinPlayersAtPlay;
                 _snapshotMax = data.MaxPlayersAtPlay;
 
+                // В списке оставляем все активные игры и текущую игру встречи.
                 Games.Clear();
                 foreach (var game in allGames.Where(g => !g.IsArchived || g.Id == data.GameId))
                 {
@@ -137,6 +153,7 @@ public partial class RedaktorVstrechiViewModel : BazovayaViewModel
             }
             else
             {
+                // Для новой встречи игра может быть выбрана заранее, например из карточки.
                 Heading = "Новая встреча";
                 Games.Clear();
                 foreach (var game in allGames.Where(g => !g.IsArchived))
@@ -170,6 +187,7 @@ public partial class RedaktorVstrechiViewModel : BazovayaViewModel
             return;
         }
 
+        // Повтор игрока ловим сразу, чтобы не доводить до ошибки сервиса.
         if (Participants.Any(p => p.PlayerId == SelectedAvailablePlayer.Id))
         {
             ErrorMessage = "Этот игрок уже добавлен в состав.";
@@ -225,6 +243,8 @@ public partial class RedaktorVstrechiViewModel : BazovayaViewModel
     [RelayCommand]
     private async Task SaveAsync()
     {
+        // Сначала проверяем строковые поля формы, затем передаём данные в сервис,
+        // где проверяются бизнес-правила и состав.
         var errors = new List<string>();
 
         if (SelectedGame is null)
@@ -237,6 +257,7 @@ public partial class RedaktorVstrechiViewModel : BazovayaViewModel
             errors.Add("Выберите дату встречи.");
         }
 
+        // Время вводится текстом, поэтому принимаем и текущую, и инвариантную культуру.
         var timeParsed = TimeSpan.TryParse(TimeText.Trim(), CultureInfo.CurrentCulture, out var time)
                          || TimeSpan.TryParse(TimeText.Trim(), CultureInfo.InvariantCulture, out time);
 
@@ -245,6 +266,7 @@ public partial class RedaktorVstrechiViewModel : BazovayaViewModel
             errors.Add("Время должно быть в формате ЧЧ:ММ, например 18:30.");
         }
 
+        // Пустая длительность допустима, тогда в базу запишется null.
         int? duration = null;
         if (!string.IsNullOrWhiteSpace(DurationText))
         {
@@ -258,6 +280,7 @@ public partial class RedaktorVstrechiViewModel : BazovayaViewModel
             }
         }
 
+        // Пустые очки означают «не записано» и передаются как null.
         var participantInputs = new List<VvodUchastnika>();
         foreach (var participant in Participants)
         {
@@ -288,6 +311,7 @@ public partial class RedaktorVstrechiViewModel : BazovayaViewModel
             IsBusy = true;
             ErrorMessage = string.Empty;
 
+            // Дата и время из формы считаются местными; в UTC их переведёт сервис.
             var playedAtLocal = PlayedDate!.Value.Date + time;
             await _sessionService.SaveAsync(new ZaprosSohraneniyaVstrechi
             {
@@ -326,6 +350,7 @@ public partial class RedaktorVstrechiViewModel : BazovayaViewModel
 
     private bool CanRemoveParticipant() => SelectedParticipant is not null;
 
+    // В список доступных попадают только те, кого ещё нет в составе.
     private void RefreshAvailablePlayers()
     {
         var selectedIds = Participants.Select(p => p.PlayerId).ToHashSet();
@@ -342,6 +367,8 @@ public partial class RedaktorVstrechiViewModel : BazovayaViewModel
         UpdateHints();
     }
 
+    // Снимок действует только пока выбрана исходная игра встречи.
+    // После смены игры форма показывает и проверяет новые правила.
     private void UpdateEffectiveRange()
     {
         if (SelectedGame is null)
@@ -363,6 +390,7 @@ public partial class RedaktorVstrechiViewModel : BazovayaViewModel
         }
     }
 
+    // Подсказки помогают набирать состав, не дожидаясь ошибки при сохранении.
     private void UpdateHints()
     {
         if (SelectedGame is null)

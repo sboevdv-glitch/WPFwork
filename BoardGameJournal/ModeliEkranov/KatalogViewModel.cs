@@ -5,6 +5,9 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace BoardGameJournal.ModeliEkranov;
 
+/// <summary>
+/// Каталог игр: фильтры, поиск, встроенный редактор игры и архивирование.
+/// </summary>
 public partial class KatalogViewModel : BazovayaViewModel
 {
     private readonly IgryService _gameService;
@@ -14,6 +17,7 @@ public partial class KatalogViewModel : BazovayaViewModel
     private readonly Func<int?, Task> _newSession;
     private readonly int? _initialEditGameId;
 
+    // null означает создание новой игры, число - редактирование существующей.
     private int? _editingGameId;
 
     public KatalogViewModel(
@@ -32,8 +36,10 @@ public partial class KatalogViewModel : BazovayaViewModel
         _initialEditGameId = initialEditGameId;
     }
 
+    // Список игр после фильтрации и поиска.
     public ObservableCollection<ElementSpiskaIgry> Games { get; } = new();
 
+    // Категории для выпадающего фильтра и для редактора игры.
     public ObservableCollection<VariantKategorii> CategoryFilters { get; } = new();
 
     public ObservableCollection<VariantKategorii> EditorCategories { get; } = new();
@@ -56,6 +62,8 @@ public partial class KatalogViewModel : BazovayaViewModel
     [ObservableProperty]
     private string _editorHeading = "Новая игра";
 
+    // Поля формы редактирования намеренно строковые: так можно показать
+    // ошибку ввода, не блокируя набор чисел в TextBox.
     [ObservableProperty]
     private string _formTitle = string.Empty;
 
@@ -86,10 +94,15 @@ public partial class KatalogViewModel : BazovayaViewModel
 
     public bool HasNoGames => Games.Count == 0;
 
+    /// <summary>
+    /// Загружает категории и игры, а если экран открыт для правки,
+    /// находит нужную игру и сразу открывает редактор.
+    /// </summary>
     public async Task InitializeAsync()
     {
         await LoadCategoriesAsync();
 
+        // Архивную игру ищем только после явного включения фильтра.
         if (_initialEditGameId is int editId)
         {
             var details = await _gameService.GetDetailsAsync(editId);
@@ -128,6 +141,7 @@ public partial class KatalogViewModel : BazovayaViewModel
     [RelayCommand]
     private void NewGame()
     {
+        // Сбрасываем режим правки и подставляем разумные значения по умолчанию.
         _editingGameId = null;
         EditorHeading = "Новая игра";
         FormTitle = string.Empty;
@@ -164,6 +178,7 @@ public partial class KatalogViewModel : BazovayaViewModel
     [RelayCommand]
     private async Task SaveGameAsync()
     {
+        // Сначала проверяем формат чисел в форме, затем бизнес-правила в сервисе.
         var errors = new List<string>();
 
         if (FormCategoryId is not > 0)
@@ -206,12 +221,14 @@ public partial class KatalogViewModel : BazovayaViewModel
                 duration,
                 FormDescription));
 
+            // После сохранения закрываем редактор и выделяем сохранённую строку.
             IsEditorOpen = false;
             await LoadGamesAsync();
             SelectedGame = Games.FirstOrDefault(g => g.Id == savedId) ?? SelectedGame;
         }
         catch (OshibkaProverki ex)
         {
+            // Ошибки бизнес-правил показываем прямо в форме, а не отдельным окном.
             ErrorMessage = FormatErrors(ex.Errors);
         }
         catch (Exception ex)
@@ -256,6 +273,7 @@ public partial class KatalogViewModel : BazovayaViewModel
 
         try
         {
+            // При архивировании спрашиваем подтверждение, возврат из архива делаем сразу.
             if (!item.IsArchived)
             {
                 var confirmed = _dialogService.Confirm(
@@ -277,6 +295,7 @@ public partial class KatalogViewModel : BazovayaViewModel
         }
     }
 
+    // Заполняет форму данными выбранной строки каталога.
     private void BeginEdit(ElementSpiskaIgry item)
     {
         _editingGameId = item.Id;
@@ -291,12 +310,14 @@ public partial class KatalogViewModel : BazovayaViewModel
         IsEditorOpen = true;
     }
 
+    // Перезагружает категории, сохраняя выбранный фильтр и категорию в форме.
     private async Task LoadCategoriesAsync()
     {
         var categories = await _categoryService.GetAllAsync();
 
         var selectedFilterId = SelectedCategoryFilter?.Id ?? 0;
         CategoryFilters.Clear();
+        // Строка с Id = 0 означает «Все категории».
         CategoryFilters.Add(new VariantKategorii(0, "Все категории", 0));
         foreach (var category in categories)
         {
@@ -313,12 +334,14 @@ public partial class KatalogViewModel : BazovayaViewModel
             EditorCategories.Add(category);
         }
 
+        // Если выбранную категорию удалили, форма переходит на первую доступную.
         if (selectedEditorId is int editorId && EditorCategories.All(c => c.Id != editorId))
         {
             FormCategoryId = EditorCategories.FirstOrDefault()?.Id;
         }
     }
 
+    // Загружает каталог по текущим фильтрам и старается сохранить выделение.
     private async Task LoadGamesAsync()
     {
         try
@@ -364,6 +387,7 @@ public partial class KatalogViewModel : BazovayaViewModel
         OnPropertyChanged(nameof(HasError));
     }
 
+    // Каждая ошибка выводится с новой строки и маркером списка.
     private static string FormatErrors(IEnumerable<string> errors)
     {
         return string.Join(Environment.NewLine, errors.Select(e => "• " + e));
