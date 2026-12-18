@@ -1,0 +1,216 @@
+<UserControl x:Class="BoardGameJournal.Ekrany.IgrokiView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             mc:Ignorable="d"
+             d:DesignHeight="700" d:DesignWidth="1000">
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Grid Grid.Row="0">
+            <StackPanel>
+                <TextBlock Text="Игроки" Style="{StaticResource PageTitle}" />
+                <TextBlock Style="{StaticResource PageSubtitle}"
+                           Text="Справочник участников встреч. Псевдоним должен быть уникальным без учёта регистра и лишних пробелов." />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                <Button Content="Обновить"
+                        Style="{StaticResource SecondaryButton}"
+                        Command="{Binding RefreshCommand}"
+                        Margin="0,0,10,0" />
+                <Button Content="+ Добавить игрока"
+                        Style="{StaticResource PrimaryButton}"
+                        Command="{Binding NewPlayerCommand}" />
+            </StackPanel>
+        </Grid>
+
+        <Border Grid.Row="1" Style="{StaticResource Card}" Padding="14" Margin="0,20,0,16">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Grid.Column="0" Margin="0,0,12,0">
+                    <TextBlock Text="Поиск по имени или псевдониму" Style="{StaticResource FieldLabel}" />
+                    <TextBox Style="{StaticResource AppTextBox}"
+                             Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}">
+                        <TextBox.InputBindings>
+                            <KeyBinding Key="Enter" Command="{Binding SearchCommand}" />
+                        </TextBox.InputBindings>
+                    </TextBox>
+                </StackPanel>
+
+                <CheckBox Grid.Column="1"
+                          Content="Показывать архив"
+                          IsChecked="{Binding ShowArchived}"
+                          Margin="0,22,14,0"
+                          VerticalAlignment="Center" />
+
+                <Button Grid.Column="2"
+                        Content="Найти"
+                        Style="{StaticResource PrimaryButton}"
+                        Command="{Binding SearchCommand}"
+                        Margin="0,20,0,0"
+                        VerticalAlignment="Center" />
+            </Grid>
+        </Border>
+
+        <Grid Grid.Row="2">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <Border Grid.Column="0" Style="{StaticResource Card}" Padding="0">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <Border Grid.Row="0"
+                            Background="{StaticResource DangerSoftBrush}"
+                            CornerRadius="14,14,0,0"
+                            Padding="16,10"
+                            Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Text="{Binding ErrorMessage}" Style="{StaticResource ErrorText}" />
+                    </Border>
+
+                    <DataGrid Grid.Row="1" ItemsSource="{Binding Players}" SelectedItem="{Binding SelectedPlayer}">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Имя" Binding="{Binding DisplayName}" Width="*" />
+                            <DataGridTextColumn Header="Псевдоним" Binding="{Binding Nickname}" Width="180" />
+                            <DataGridTextColumn Header="Участий" Binding="{Binding ParticipationsText}" Width="100" />
+
+                            <DataGridTemplateColumn Header="Статус" Width="120">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <Border Style="{StaticResource Badge}">
+                                            <TextBlock Text="{Binding StatusText}" FontSize="11" FontWeight="SemiBold">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Foreground" Value="{StaticResource SuccessBrush}" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsArchived}" Value="True">
+                                                                <Setter Property="Foreground" Value="{StaticResource WarningBrush}" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                        </Border>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+
+                            <DataGridTemplateColumn Header="Действия" Width="200">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Button Content="Правка"
+                                                    Style="{StaticResource GhostButton}"
+                                                    FontSize="12"
+                                                    Padding="7,4"
+                                                    Command="{Binding DataContext.EditPlayerItemCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                    CommandParameter="{Binding}" />
+                                            <Button FontSize="12"
+                                                    Padding="7,4"
+                                                    Command="{Binding DataContext.ToggleArchiveCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                    CommandParameter="{Binding}">
+                                                <Button.Style>
+                                                    <Style TargetType="Button" BasedOn="{StaticResource GhostButton}">
+                                                        <Setter Property="Content" Value="Архив" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsArchived}" Value="True">
+                                                                <Setter Property="Content" Value="Вернуть" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Button.Style>
+                                            </Button>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+
+                    <StackPanel Grid.Row="1"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
+                                Visibility="{Binding HasNoPlayers, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Text="Игроков пока нет"
+                                   FontSize="17"
+                                   FontWeight="SemiBold"
+                                   HorizontalAlignment="Center" />
+                        <TextBlock Text="Добавьте участников, чтобы записывать встречи."
+                                   Style="{StaticResource MutedText}"
+                                   Margin="0,6,0,14"
+                                   HorizontalAlignment="Center" />
+                        <Button Content="+ Добавить игрока"
+                                Style="{StaticResource PrimaryButton}"
+                                Command="{Binding NewPlayerCommand}"
+                                HorizontalAlignment="Center" />
+                    </StackPanel>
+
+                    <Border Grid.Row="2"
+                            BorderBrush="{StaticResource OutlineBrush}"
+                            BorderThickness="0,1,0,0"
+                            Padding="16,10">
+                        <TextBlock Style="{StaticResource MutedText}"
+                                   Text="{Binding Players.Count, StringFormat=Игроков в списке: {0}}" />
+                    </Border>
+                </Grid>
+            </Border>
+
+            <Border Grid.Column="1"
+                    Style="{StaticResource Card}"
+                    Width="340"
+                    Margin="16,0,0,0"
+                    Visibility="{Binding IsEditorOpen, Converter={StaticResource BoolToVisibility}}">
+                <StackPanel>
+                    <TextBlock Text="{Binding EditorHeading}" Style="{StaticResource SectionTitle}" />
+
+                    <TextBlock Text="Отображаемое имя" Style="{StaticResource FieldLabel}" />
+                    <TextBox Style="{StaticResource AppTextBox}"
+                             Text="{Binding FormDisplayName, UpdateSourceTrigger=PropertyChanged}"
+                             Margin="0,0,0,12" />
+
+                    <TextBlock Text="Псевдоним" Style="{StaticResource FieldLabel}" />
+                    <TextBox Style="{StaticResource AppTextBox}"
+                             Text="{Binding FormNickname, UpdateSourceTrigger=PropertyChanged}"
+                             Margin="0,0,0,6" />
+
+                    <TextBlock Style="{StaticResource MutedText}"
+                               TextWrapping="Wrap"
+                               Text="Псевдоним сравнивается без учёта регистра и повторяющихся пробелов."
+                               Margin="0,0,0,12" />
+
+                    <TextBlock Text="{Binding ErrorMessage}"
+                               Style="{StaticResource ErrorText}"
+                               Margin="0,0,0,12"
+                               Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}" />
+
+                    <StackPanel Orientation="Horizontal">
+                        <Button Content="Сохранить"
+                                Style="{StaticResource PrimaryButton}"
+                                Command="{Binding SavePlayerCommand}"
+                                Margin="0,0,8,0" />
+                        <Button Content="Отмена"
+                                Style="{StaticResource SecondaryButton}"
+                                Command="{Binding CancelEditCommand}" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

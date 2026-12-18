@@ -43,12 +43,13 @@ dotnet test
 ```
 BoardGameJournal.sln
 ├─ BoardGameJournal/            само приложение
-│  ├─ Models/                   модели таблиц
-│  ├─ Data/                     контекст БД, миграции, демо-данные
-│  ├─ Services/                 бизнес-логика и запросы
-│  ├─ ViewModels/               ViewModel-и экранов
-│  ├─ Views/                    XAML-экраны
-│  └─ Resources/Theme.xaml      стили
+│  ├─ Modeli/                   модели таблиц
+│  ├─ Dannye/                   контекст БД, демо-данные
+│  │  └─ Migracii/              миграции
+│  ├─ Servisy/                  бизнес-логика и запросы
+│  ├─ ModeliEkranov/            ViewModel-и экранов
+│  ├─ Ekrany/                   XAML-экраны
+│  └─ Resursy/Tema.xaml         стили
 ├─ BoardGameJournal.Tests/      тесты
 └─ docs/screenshots/            скриншоты
 ```
@@ -61,11 +62,11 @@ BoardGameJournal.sln
 
 В `GameSessions` хранятся `MinPlayersAtPlay` и `MaxPlayersAtPlay`: это снимок диапазона игроков на момент записи. Если правила игры потом изменятся, старая встреча всё равно проверяется по тем условиям, которые действовали тогда.
 
-Схема создаётся миграциями из `BoardGameJournal/Data/Migrations`. Для новой миграции:
+Схема создаётся миграциями из `BoardGameJournal/Dannye/Migracii`. Для новой миграции:
 
 ```powershell
 dotnet tool restore
-dotnet ef migrations add <Имя> --project BoardGameJournal --startup-project BoardGameJournal --output-dir Data\Migrations
+dotnet ef migrations add <Имя> --project BoardGameJournal --startup-project BoardGameJournal --output-dir Dannye\Migracii
 ```
 
 ## Скриншоты

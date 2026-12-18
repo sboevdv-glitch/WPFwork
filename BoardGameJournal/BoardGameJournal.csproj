@@ -12,6 +12,11 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <ApplicationDefinition Include="Prilozhenie.xaml" />
+    <Page Remove="Prilozhenie.xaml" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.0" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="9.0.3">
       <PrivateAssets>all</PrivateAssets>
