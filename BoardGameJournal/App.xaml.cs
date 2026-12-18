@@ -61,7 +61,7 @@ public partial class App : Application
         {
             MessageBox.Show(
                 $"Не удалось запустить приложение.\n\n{ex.Message}",
-                "ИгроТека",
+                "IgroTeka",
                 MessageBoxButton.OK,
                 MessageBoxImage.Error);
             Shutdown(1);

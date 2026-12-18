@@ -1,4 +1,4 @@
-# ИгроТека
+# IgroTeka
 
 Курсовая работа по теме «Разработка настольного приложения для ведения каталога настольных игр и учёта истории игровых встреч».
 
@@ -90,8 +90,8 @@ dotnet ef migrations add <Имя> --project BoardGameJournal --startup-project B
 
 ## Ссылка на репозиторий
 
-<https://github.com/sboevdv-glitch/coursework>
+<https://github.com/sboevdv-glitch/WPFwork>
 
 ## Отчёт
 
-Пояснительная записка: [docs/Отчет_ИгроТека.docx](docs/Отчет_ИгроТека.docx)
+Пояснительная записка: [docs/Otchet_IgroTeka.docx](docs/Otchet_IgroTeka.docx)
